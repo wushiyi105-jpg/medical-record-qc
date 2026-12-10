@@ -1,0 +1,99 @@
+{
+  "summary": "规则核对发现主诊断编码存在更具体证据，同时首页主诊断、住院天数、操作证据与规则适用版本存在差异；以下只提出待病案编码员复核的修订候选。",
+  "stance": "mixed",
+  "focus_refs": [
+    "主诊断编码依据",
+    "修订候选是否需要编码员复核"
+  ],
+  "items": [
+    {
+      "diff_id": "SPECIFICITY_GAP",
+      "priority": 5,
+      "severity": "high",
+      "finding": "主诊断编码 J18.9 的目录文本为肺炎，未特指，入院记录和病程记录均明确左下叶肺炎，存在更具体编码 J18.1 的证据。",
+      "proposed_action": "请编码员核对后，将主诊断编码候选由 J18.9 调整为 J18.1，并同步复核病案首页。",
+      "proposed_code": "J18.1",
+      "proposed_text": "左下叶肺炎",
+      "rationale": "编码规则 R-SPEC-01 要求在证据支持时提出更具体编码候选，不替代编码员判断。",
+      "source_refs": [
+        "S1",
+        "S2",
+        "S3"
+      ],
+      "evidence_refs": [
+        "E1",
+        "E2"
+      ]
+    },
+    {
+      "diff_id": "SEQUENCE_ORDER",
+      "priority": 4,
+      "severity": "high",
+      "finding": "主诊断资源强度为 2，其他诊断 E11.9 资源强度为 3 且入院时存在，主诊断顺序需要复核。",
+      "proposed_action": "请编码员核对主诊断选择和编码顺序，确认前保留规则事实，不直接改写诊断记录。",
+      "proposed_code": null,
+      "proposed_text": null,
+      "rationale": "编码规则 R-SEQ-01 要求资源强度更高的其他诊断触发顺序复核。",
+      "source_refs": [
+        "S1",
+        "S3"
+      ],
+      "evidence_refs": [
+        "E3"
+      ]
+    },
+    {
+      "diff_id": "HOME_PAGE_DIAG_MISMATCH",
+      "priority": 3,
+      "severity": "medium",
+      "finding": "首页主诊断填报 J18.1，病案主诊断记录为 J18.9，首页与病案记录的诊断编码存在差异。",
+      "proposed_action": "先由编码员确认最终主诊断编码，再同步病案首页；确认前保留差异并标记待复核。",
+      "proposed_code": null,
+      "proposed_text": null,
+      "rationale": "编码规则 R-HOME-01 要求首页诊断与病案记录勾稽一致。",
+      "source_refs": [
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "evidence_refs": [
+        "E5"
+      ]
+    },
+    {
+      "diff_id": "PROCEDURE_EVIDENCE_GAP",
+      "priority": 2,
+      "severity": "medium",
+      "finding": "操作编码 99.04 输血无手术记录证据，手术记录仅见配血医嘱，不能确认操作已发生。",
+      "proposed_action": "先补手术记录或核对操作编码；证据完整前不得确认输血操作。",
+      "proposed_code": null,
+      "proposed_text": null,
+      "rationale": "编码规则 R-PROC-01 要求操作编码有操作记录和有效诊断关联。",
+      "source_refs": [
+        "S1",
+        "S3",
+        "S4"
+      ],
+      "evidence_refs": [
+        "E4"
+      ]
+    },
+    {
+      "diff_id": "LOS_RECONCILIATION",
+      "priority": 1,
+      "severity": "low",
+      "finding": "按入院与出院日期核算住院天数为 7 天，首页填报 6 天，存在天数差异。",
+      "proposed_action": "请核对日期边界后将首页住院天数修订候选改为 7 天。",
+      "proposed_code": null,
+      "proposed_text": null,
+      "rationale": "编码规则 R-LOS-01 要求住院天数与出入院日期及首页填报勾稽一致。",
+      "source_refs": [
+        "S1",
+        "S4"
+      ],
+      "evidence_refs": [
+        "E5"
+      ]
+    }
+  ]
+}

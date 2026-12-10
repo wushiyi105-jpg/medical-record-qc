@@ -1,18 +1,25 @@
-# 病案质控
+# 病案质控 (Coding Review)
 
-病案编码专岗工具(对标 record-coding-evidence). This repository is an independent task tool for the "医疗/健康" domain, not a generic chat wrapper.
+A coding-difference review tool for de-identified medical records (record-coding-evidence analogue). Deterministic code computes auditable hard facts and candidate diffs; the runtime model only selects among candidates and proposes reviewable corrections; a coding professional confirms the final artifact.
 
 ## Stage
 
-Stage A: original repository skeleton. The runtime model path is not implemented yet. The CLI and Web entry points currently validate input, summarize deterministic facts, and emit a `model_pending` draft only. Stage B will add the real model call, confirmation, persistence, and export.
+Stage B core loop is implemented:
+
+- `intake` validates de-identification/privacy, dates, sections, catalog, evidence, and home-page fields, then emits `facts_ready` with hard facts and candidate diffs.
+- `review` calls an OpenAI-compatible runtime model. Output must pass candidate-subset, critical-coverage, source/evidence, code-catalog, numeric-trace, and focus-coverage gates before a `review_ready` bundle is created.
+- `confirm` recomputes input/hard-fact/model hashes and persists a `confirmed` coding-review artifact in SQLite.
+- `show` / `export` read back or export JSON/Markdown. The web workbench exposes the same flow.
+
+Samples are synthetic only. They are not real records, official ICD catalogs, coding advice, reimbursement decisions, or legal conclusions.
 
 ## Core model task
 
-> 识别主诊断与编码证据不一致处并提出可核对修订候选
+> Identify inconsistencies between the principal diagnosis, coding evidence, and the coded record, then propose reviewable correction candidates.
 
-Formal artifact: 编码差异修订单
+Formal artifact: 编码差异修订单 (Coding Difference Review Order).
 
-The model performs semantic judgement, evidence selection, attribution, routing, or generation. Amounts, ratios, thresholds, and eligibility are computed by code first and cannot be rewritten by the model. Missing model configuration, timeouts, invalid output, and unknown references keep an explicit failure state; they never fabricate success.
+The model cannot add candidates, rewrite hard facts, invent codes/sources, or alter computed amounts, ratios, thresholds, or eligibility. Missing configuration, timeouts, invalid output, unknown references, or tampered confirmations fail explicitly and never fabricate success.
 
 ## Quick start
 
@@ -20,9 +27,23 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
+cp .env.example .env        # use a synthetic or self-owned endpoint; never commit real keys
 python -m bingli intake --input examples/bingli-case.json --out draft.json
+python -m bingli review --input examples/bingli-case.json --out review.json
+python -m bingli confirm --bundle review.json
+python -m bingli show --review-id <id>
 uvicorn bingli.iface.web:app --reload
 ```
+
+CLI exit codes: invalid input `2`; model not configured `3`; model call/output failure `5`; confirmation failure `4`.
+
+Web: `GET /` workbench; `POST /api/intake`, `/api/review`, `/api/confirm`; `GET /api/reviews/{id}`; `GET /download/{id}.json|md`; `GET /healthz`. Web failures: no model `503`, transport failure `502`, invalid output/confirmation `422`.
+
+## Boundary
+
+- Python 3.10+.
+- Synthetic OpenAI-compatible HTTP fixtures verify transport and gates only; they do not prove real-model quality.
+- `examples/synthetic-model-output.json` is a contract fixture, not a real model result.
 
 ## Author
 

@@ -1,39 +1,241 @@
 {
   "case_id": "bingli-synthetic-001",
   "title": "病案质控",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
-  "facts": {
-    "synthetic": true,
-    "scenario": "合成样例：病案质控；仅用于建仓与契约测试，不代表真实业务记录",
+  "context": "合成已去标识病案，仅用于产品验证与合成模型证据；不代表真实患者或实时编码库。",
+  "jurisdiction": "中国 / 合成教学场景",
+  "data_as_of": "2026-12-08",
+  "synthetic": true,
+  "record": {
     "record_id": "SYN-MED-001",
+    "deidentified": true,
+    "synthetic": true,
+    "admission_date": "2026-11-02",
+    "discharge_date": "2026-11-09",
+    "documented_los_days": 6,
+    "age": 63,
+    "sex": "female",
+    "required_sections": [
+      "入院记录",
+      "病程记录",
+      "出院小结",
+      "手术记录"
+    ],
     "diagnoses": [
       {
-        "code": "I10",
-        "text": "合成诊断"
+        "seq": 1,
+        "role": "main",
+        "code": "J18.9",
+        "text": "肺炎，未特指",
+        "present_on_admission": true,
+        "resource_intensity": 2,
+        "evidence_refs": [
+          "E1",
+          "E2"
+        ]
+      },
+      {
+        "seq": 2,
+        "role": "secondary",
+        "code": "E11.9",
+        "text": "2型糖尿病，未特指",
+        "present_on_admission": true,
+        "resource_intensity": 3,
+        "evidence_refs": [
+          "E3"
+        ]
       }
     ],
-    "medications": [
+    "procedures": [
       {
-        "name": "合成药品A",
-        "dose": "5mg"
+        "seq": 1,
+        "code": "99.04",
+        "text": "输血",
+        "performed_date": "2026-11-05",
+        "evidence_refs": [],
+        "linked_diagnosis_seq": 9
       }
     ],
-    "lab_results": [
+    "home_page": {
+      "main_diag_code": "J18.1",
+      "main_diag_text": "左下叶肺炎",
+      "other_diag_codes": [
+        "E11.9"
+      ],
+      "procedure_codes": [
+        "99.04"
+      ],
+      "reported_los_days": 6,
+      "primary_evidence_refs": [
+        "E5"
+      ]
+    },
+    "evidence": [
       {
-        "item": "合成指标",
-        "value": 7.2,
-        "unit": "mmol/L"
+        "id": "E1",
+        "section": "入院记录",
+        "date": "2026-11-02",
+        "text": "入院记录：患者因发热咳嗽入院，胸部影像提示左下叶肺炎。",
+        "source_id": "S1"
+      },
+      {
+        "id": "E2",
+        "section": "病程记录",
+        "date": "2026-11-05",
+        "text": "病程记录：左下叶肺炎抗感染治疗，咳嗽减轻，血糖控制欠佳。",
+        "source_id": "S1"
+      },
+      {
+        "id": "E3",
+        "section": "病程记录",
+        "date": "2026-11-06",
+        "text": "病程记录：既往2型糖尿病，住院期间血糖升高，调整降糖方案。",
+        "source_id": "S1"
+      },
+      {
+        "id": "E4",
+        "section": "手术记录",
+        "date": "2026-11-05",
+        "text": "手术记录：本次住院未见输血记录，护理记录仅有配血医嘱。",
+        "source_id": "S1"
+      },
+      {
+        "id": "E5",
+        "section": "病案首页",
+        "date": "2026-11-09",
+        "text": "病案首页：主诊断编码填报 J18.1 左下叶肺炎；其他诊断 E11.9；住院天数填报 6 天。",
+        "source_id": "S1"
+      },
+      {
+        "id": "E6",
+        "section": "规则版本",
+        "date": "2026-12-08",
+        "text": "院内勾稽规则 R-LOS-01 生效日期为 2026-12-01，晚于本次出院日期 2026-11-09。",
+        "source_id": "S4"
       }
     ]
   },
-  "sources": [
+  "coding_rules": [
     {
-      "name": "病案质控合成样例",
-      "version": "2026-12-10",
-      "note": "synthetic fixture"
+      "rule_id": "R-MAIN-01",
+      "title": "主诊断应与本次住院主要诊治证据一致",
+      "rule": "主诊断编码与名称需要有入院记录、病程记录或出院小结中的病案证据支持，不能仅依据目录默认名称。",
+      "source_id": "S1",
+      "effective_date": "2026-01-01"
+    },
+    {
+      "rule_id": "R-SPEC-01",
+      "title": "有证据时优先采用更具体的编码",
+      "rule": "当病案证据明确支持更具体的部位、病因或类型，而当前编码为未特指时，提出更具体编码候选供编码员复核。",
+      "source_id": "S2",
+      "effective_date": "2026-01-01"
+    },
+    {
+      "rule_id": "R-SEQ-01",
+      "title": "主诊断顺序应反映主要医疗资源投入",
+      "rule": "本次住院中资源强度更高且入院时存在的其他诊断，应提示复核主诊断选择和编码顺序，不直接替代临床判断。",
+      "source_id": "S1",
+      "effective_date": "2026-01-01"
+    },
+    {
+      "rule_id": "R-HOME-01",
+      "title": "病案首页诊断与操作应与病案记录勾稽一致",
+      "rule": "首页主诊断、其他诊断和操作编码须与病案诊断记录及操作记录一致；不一致时生成首页修订候选。",
+      "source_id": "S4",
+      "effective_date": "2026-01-01"
+    },
+    {
+      "rule_id": "R-PROC-01",
+      "title": "手术操作编码应有操作记录和诊断关联",
+      "rule": "操作编码须有手术记录等证据，并关联有效诊断序号；缺证或失联时只能生成待补证事项。",
+      "source_id": "S4",
+      "effective_date": "2026-01-01"
+    },
+    {
+      "rule_id": "R-LOS-01",
+      "title": "住院天数须与出入院日期及首页填报一致",
+      "rule": "住院天数应按入院日期和出院日期核算，并与病案首页填报值勾稽；差异须提出修订候选。",
+      "source_id": "S4",
+      "effective_date": "2026-12-01"
+    },
+    {
+      "rule_id": "R-SECTION-01",
+      "title": "编码质控所需的病案文书应完整",
+      "rule": "编码依据应能回溯到入院记录、病程记录、出院小结和必要的操作记录；缺失文书时不得伪造编码结论。",
+      "source_id": "S1",
+      "effective_date": "2026-01-01"
     }
   ],
-  "user_preferences": [
-    "待阶段 B 由用户输入补充"
+  "code_catalog": [
+    {
+      "code": "J18.9",
+      "text": "肺炎，未特指",
+      "category": "diagnosis",
+      "includes": [
+        "肺炎",
+        "未特指"
+      ],
+      "source_id": "S3"
+    },
+    {
+      "code": "J18.1",
+      "text": "左下叶肺炎",
+      "category": "diagnosis",
+      "includes": [
+        "左下叶肺炎"
+      ],
+      "source_id": "S3"
+    },
+    {
+      "code": "E11.9",
+      "text": "2型糖尿病，未特指",
+      "category": "diagnosis",
+      "includes": [
+        "2型糖尿病"
+      ],
+      "source_id": "S3"
+    },
+    {
+      "code": "99.04",
+      "text": "输血",
+      "category": "procedure",
+      "includes": [
+        "输血"
+      ],
+      "source_id": "S3"
+    }
+  ],
+  "sources": [
+    {
+      "id": "S1",
+      "name": "合成病案首页填写与主诊断选择规则",
+      "version": "2026.1",
+      "kind": "synthetic-rule",
+      "note": "仅用于产品验证，不代表官方规则"
+    },
+    {
+      "id": "S2",
+      "name": "合成编码特异性选择规范",
+      "version": "2026.1",
+      "kind": "synthetic-rule",
+      "note": "仅用于产品验证，不代表官方编码规范"
+    },
+    {
+      "id": "S3",
+      "name": "合成病案编码目录（教学样例）",
+      "version": "2026-12-10",
+      "kind": "synthetic-catalog",
+      "note": "仅含四个合成编码，不代表真实 ICD 目录"
+    },
+    {
+      "id": "S4",
+      "name": "合成院内病案首页勾稽规则",
+      "version": "2026.11",
+      "kind": "synthetic-rule",
+      "note": "仅用于产品验证，R-LOS-01 为晚于出院日生效的演示版本"
+    }
+  ],
+  "user_focus": [
+    "主诊断编码依据",
+    "修订候选是否需要编码员复核"
   ]
 }

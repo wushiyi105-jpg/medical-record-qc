@@ -26,6 +26,8 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Test
+        env:
+          BINGLI_SYNTHETIC_EVIDENCE: ${{ github.workspace }}/synthetic-http-evidence.json
         run: pytest -q --junitxml=junit.xml
       - name: Upload JUnit
         if: always()
@@ -34,3 +36,33 @@ jobs:
           name: junit-${{ matrix.python-version }}
           path: junit.xml
           if-no-files-found: warn
+      - name: Upload synthetic evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-evidence-${{ matrix.python-version }}
+          path: synthetic-http-evidence.json
+          if-no-files-found: warn
+      - name: Wheel external install and CLI smoke
+        run: |
+          python -m pip wheel . --no-deps -w dist
+          python -m venv /tmp/bingli-wheel
+          /tmp/bingli-wheel/bin/pip install dist/bingli-0.2.0-py3-none-any.whl
+          BINGLI_DB=/tmp/bingli-wheel.db /tmp/bingli-wheel/bin/bingli intake \
+            --input examples/bingli-case.json --out /tmp/bingli-facts.json
+          grep -q '"status": "facts_ready"' /tmp/bingli-facts.json
+          BINGLI_DB=/tmp/bingli-wheel.db /tmp/bingli-wheel/bin/bingli doctor
+      - name: Web startup smoke
+        run: |
+          BINGLI_DB=/tmp/bingli-web.db /tmp/bingli-wheel/bin/uvicorn bingli.iface.web:app \
+            --host 127.0.0.1 --port 8765 > /tmp/bingli-web.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8765/healthz > /tmp/bingli-health.json; then break; fi
+            sleep 1
+          done
+          grep -q '"status":"ok"' /tmp/bingli-health.json
+          curl -fsS -X POST http://127.0.0.1:8765/api/intake \
+            -H 'Content-Type: application/json' \
+            --data-binary @examples/bingli-case.json > /tmp/bingli-api.json
+          grep -q '"status":"facts_ready"' /tmp/bingli-api.json
+          curl -fsS http://127.0.0.1:8765/ | grep -q '编码差异修订单'
