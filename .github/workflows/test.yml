@@ -27,7 +27,7 @@ jobs:
         run: ruff check .
       - name: Test
         env:
-          BINGLI_SYNTHETIC_EVIDENCE: ${{ github.workspace }}/synthetic-http-evidence.json
+          MEDICAL_RECORD_QC_SYNTHETIC_EVIDENCE: ${{ github.workspace }}/synthetic-http-evidence.json
         run: pytest -q --junitxml=junit.xml
       - name: Upload JUnit
         if: always()
@@ -46,23 +46,23 @@ jobs:
       - name: Wheel external install and CLI smoke
         run: |
           python -m pip wheel . --no-deps -w dist
-          python -m venv /tmp/bingli-wheel
-          /tmp/bingli-wheel/bin/pip install dist/bingli-0.2.0-py3-none-any.whl
-          BINGLI_DB=/tmp/bingli-wheel.db /tmp/bingli-wheel/bin/bingli intake \
-            --input examples/bingli-case.json --out /tmp/bingli-facts.json
-          grep -q '"status": "facts_ready"' /tmp/bingli-facts.json
-          BINGLI_DB=/tmp/bingli-wheel.db /tmp/bingli-wheel/bin/bingli doctor
+          python -m venv /tmp/medical-record-qc-wheel
+          /tmp/medical-record-qc-wheel/bin/pip install dist/*.whl
+          MEDICAL_RECORD_QC_DB=/tmp/medical-record-qc-wheel.db /tmp/medical-record-qc-wheel/bin/medical_record_qc intake \
+            --input examples/medical-record-qc-case.json --out /tmp/medical-record-qc-facts.json
+          grep -q '"status": "facts_ready"' /tmp/medical-record-qc-facts.json
+          MEDICAL_RECORD_QC_DB=/tmp/medical-record-qc-wheel.db /tmp/medical-record-qc-wheel/bin/medical_record_qc doctor
       - name: Web startup smoke
         run: |
-          BINGLI_DB=/tmp/bingli-web.db /tmp/bingli-wheel/bin/uvicorn bingli.iface.web:app \
-            --host 127.0.0.1 --port 8765 > /tmp/bingli-web.log 2>&1 &
+          MEDICAL_RECORD_QC_DB=/tmp/medical-record-qc-web.db /tmp/medical-record-qc-wheel/bin/uvicorn medical_record_qc.iface.web:app \
+            --host 127.0.0.1 --port 8765 > /tmp/medical-record-qc-web.log 2>&1 &
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8765/healthz > /tmp/bingli-health.json; then break; fi
+            if curl -fsS http://127.0.0.1:8765/healthz > /tmp/medical-record-qc-health.json; then break; fi
             sleep 1
           done
-          grep -q '"status":"ok"' /tmp/bingli-health.json
+          grep -q '"status":"ok"' /tmp/medical-record-qc-health.json
           curl -fsS -X POST http://127.0.0.1:8765/api/intake \
             -H 'Content-Type: application/json' \
-            --data-binary @examples/bingli-case.json > /tmp/bingli-api.json
-          grep -q '"status":"facts_ready"' /tmp/bingli-api.json
+            --data-binary @examples/medical-record-qc-case.json > /tmp/medical-record-qc-api.json
+          grep -q '"status":"facts_ready"' /tmp/medical-record-qc-api.json
           curl -fsS http://127.0.0.1:8765/ | grep -q '编码差异修订单'

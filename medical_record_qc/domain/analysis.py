@@ -11,7 +11,7 @@ from typing import Any
 
 ARTIFACT_KIND = "编码差异修订单"
 MODEL_TASK = "识别主诊断与编码证据不一致处并提出可核对修订候选"
-SCHEMA_VERSION = "bingli.hard_facts.v1"
+SCHEMA_VERSION = "medical_record_qc.hard_facts.v1"
 DIAGNOSIS_PATTERN = re.compile(r"^[A-Z][0-9]{2}(?:[.][0-9A-Z]{1,4})?$")
 PROCEDURE_PATTERN = re.compile(r"^[0-9]{1,3}(?:[.][0-9]{1,4})?$")
 ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")

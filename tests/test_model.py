@@ -1,4 +1,4 @@
-"""Model gate and synthetic HTTP tests for bingli."""
+"""Model gate and synthetic HTTP tests for medical_record_qc."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 from conftest import fresh_output, sample
 
-from bingli.domain.analysis import build_draft
-from bingli.domain.model import (
+from medical_record_qc.domain.analysis import build_draft
+from medical_record_qc.domain.model import (
     ModelCallError,
     ModelConfigError,
     ModelOutputError,

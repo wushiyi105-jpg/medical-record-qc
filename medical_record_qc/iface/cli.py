@@ -1,4 +1,4 @@
-"""Typer command line for bingli."""
+"""Typer command line for medical_record_qc."""
 
 from __future__ import annotations
 
@@ -9,9 +9,9 @@ from typing import Annotated
 import typer
 from rich.console import Console
 
-from bingli import __version__
-from bingli.domain.analysis import CaseValidationError
-from bingli.domain.engine import (
+from medical_record_qc import __version__
+from medical_record_qc.domain.analysis import CaseValidationError
+from medical_record_qc.domain.engine import (
     ConfirmError,
     build_draft,
     confirm_bundle,
@@ -21,14 +21,14 @@ from bingli.domain.engine import (
     load_review_bundle,
     make_review_bundle,
 )
-from bingli.domain.model import (
+from medical_record_qc.domain.model import (
     ModelCallError,
     ModelConfigError,
     ModelOutputError,
     model_config,
     run_model,
 )
-from bingli.domain.store import ReviewStore
+from medical_record_qc.domain.store import ReviewStore
 
 app = typer.Typer(help="病案质控：病案编码专岗工具(对标 record-coding-evidence)")
 console = Console()
@@ -137,10 +137,10 @@ def export(
 @app.command()
 def doctor() -> None:
     """Report package, sample and model configuration availability."""
-    sample = Path(__file__).resolve().parents[2] / "examples" / "bingli-case.json"
+    sample = Path(__file__).resolve().parents[2] / "examples" / "medical-record-qc-case.json"
     if not sample.exists():
-        sample = Path.cwd() / "examples" / "bingli-case.json"
-    console.print(f"package=bingli version={__version__}")
+        sample = Path.cwd() / "examples" / "medical-record-qc-case.json"
+    console.print(f"package=medical_record_qc version={__version__}")
     console.print(f"sample={'ok' if sample.exists() else 'missing'} path={sample}")
     try:
         config = model_config()

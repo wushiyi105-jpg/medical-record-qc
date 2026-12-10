@@ -1,4 +1,4 @@
-"""Shared synthetic OpenAI-compatible HTTP endpoint for bingli tests."""
+"""Shared synthetic OpenAI-compatible HTTP endpoint for medical_record_qc tests."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from typing import Any
 import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_PATH = ROOT / "examples" / "bingli-case.json"
+SAMPLE_PATH = ROOT / "examples" / "medical-record-qc-case.json"
 
 
 def sample() -> dict[str, Any]:

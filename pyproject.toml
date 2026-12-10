@@ -3,8 +3,8 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "bingli"
-version = "0.2.0"
+name = "medical_record_qc"
+version = "0.3.0"
 description = "病案质控：病案编码专岗工具(对标 record-coding-evidence)"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -26,10 +26,10 @@ dev = [
 ]
 
 [project.scripts]
-bingli = "bingli.iface.cli:app"
+medical_record_qc = "medical_record_qc.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["bingli"]
+packages = ["medical_record_qc"]
 
 [tool.ruff]
 line-length = 100
@@ -39,4 +39,4 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["bingli"]
+known-first-party = ["medical_record_qc"]

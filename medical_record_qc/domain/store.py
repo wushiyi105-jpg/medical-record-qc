@@ -1,4 +1,4 @@
-"""SQLite persistence for confirmed bingli coding-review records."""
+"""SQLite persistence for confirmed medical_record_qc coding-review records."""
 
 from __future__ import annotations
 
@@ -8,11 +8,11 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
-DEFAULT_DB = "bingli.db"
+DEFAULT_DB = "medical_record_qc.db"
 
 
 def db_path() -> Path:
-    return Path(os.getenv("BINGLI_DB", DEFAULT_DB)).expanduser()
+    return Path(os.getenv("MEDICAL_RECORD_QC_DB", DEFAULT_DB)).expanduser()
 
 
 class ReviewStore:

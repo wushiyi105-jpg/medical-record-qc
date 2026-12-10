@@ -1,4 +1,4 @@
-"""FastAPI entry point for bingli."""
+"""FastAPI entry point for medical_record_qc."""
 
 from __future__ import annotations
 
@@ -11,9 +11,9 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 from fastapi.templating import Jinja2Templates
 
-from bingli import __version__
-from bingli.domain.analysis import CaseValidationError
-from bingli.domain.engine import (
+from medical_record_qc import __version__
+from medical_record_qc.domain.analysis import CaseValidationError
+from medical_record_qc.domain.engine import (
     ConfirmError,
     build_draft,
     confirm_bundle,
@@ -21,14 +21,14 @@ from bingli.domain.engine import (
     export_markdown,
     make_review_bundle,
 )
-from bingli.domain.model import (
+from medical_record_qc.domain.model import (
     ModelCallError,
     ModelConfigError,
     ModelOutputError,
     model_config,
     run_model,
 )
-from bingli.domain.store import ReviewStore
+from medical_record_qc.domain.store import ReviewStore
 
 ROOT = Path(__file__).resolve().parents[2]
 app = FastAPI(title="病案质控", version=__version__)
@@ -37,8 +37,8 @@ templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / 
 
 def _sample_path() -> Path:
     candidates = [
-        ROOT / "examples" / "bingli-case.json",
-        Path.cwd() / "examples" / "bingli-case.json",
+        ROOT / "examples" / "medical-record-qc-case.json",
+        Path.cwd() / "examples" / "medical-record-qc-case.json",
     ]
     for candidate in candidates:
         if candidate.exists():

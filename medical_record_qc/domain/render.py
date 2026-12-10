@@ -1,4 +1,4 @@
-"""Markdown rendering for confirmed bingli coding-review records."""
+"""Markdown rendering for confirmed medical_record_qc coding-review records."""
 
 from __future__ import annotations
 

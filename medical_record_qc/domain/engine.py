@@ -1,4 +1,7 @@
-"""Business orchestration for bingli: hard facts, model review, confirmation and exports."""
+"""Business orchestration for medical_record_qc.
+
+Covers hard facts, model review, confirmation and exports.
+"""
 
 from __future__ import annotations
 
@@ -10,21 +13,21 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from bingli.domain.analysis import (
+from medical_record_qc.domain.analysis import (
     ARTIFACT_KIND,
     MODEL_TASK,
     canonical_payload,
     sha256_value,
 )
-from bingli.domain.analysis import (
+from medical_record_qc.domain.analysis import (
     build_draft as build_facts_draft,
 )
-from bingli.domain.analysis import (
+from medical_record_qc.domain.analysis import (
     load_case as load_case_file,
 )
-from bingli.domain.model import ModelOutputError, validate_model_output
-from bingli.domain.render import render_markdown
-from bingli.domain.store import ReviewStore
+from medical_record_qc.domain.model import ModelOutputError, validate_model_output
+from medical_record_qc.domain.render import render_markdown
+from medical_record_qc.domain.store import ReviewStore
 
 
 class ConfirmError(ValueError):

@@ -30,11 +30,11 @@ python -m venv .venv
 . .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -e ".[dev]"
 cp .env.example .env        # 填入合成或自备模型端点，不要提交真实 Key
-python -m bingli intake --input examples/bingli-case.json --out draft.json
-python -m bingli review --input examples/bingli-case.json --out review.json
-python -m bingli confirm --bundle review.json
-python -m bingli show --review-id <id>
-uvicorn bingli.iface.web:app --reload
+python -m medical_record_qc intake --input examples/medical-record-qc-case.json --out draft.json
+python -m medical_record_qc review --input examples/medical-record-qc-case.json --out review.json
+python -m medical_record_qc confirm --bundle review.json
+python -m medical_record_qc show --review-id <id>
+uvicorn medical_record_qc.iface.web:app --reload
 ```
 
 - CLI 退出码：输入错误 `2`；无模型 `3`；模型调用/输出失败 `5`；确认失败 `4`。
@@ -43,12 +43,12 @@ uvicorn bingli.iface.web:app --reload
 
 ## 输入样例
 
-`examples/bingli-case.json` 为合成病案，包含来源 S1–S4、编码目录、规则版本和证据。`examples/synthetic-model-output.json` 是仅用于契约测试的合成模型输出，不代表真实模型效果。
+`examples/medical-record-qc-case.json` 为合成病案，包含来源 S1–S4、编码目录、规则版本和证据。`examples/synthetic-model-output.json` 是仅用于契约测试的合成模型输出，不代表真实模型效果。
 
 ## 目录
 
 ```text
-bingli/
+medical_record_qc/
   domain/       输入校验、硬事实、候选、模型门禁、存储、确认与导出
   iface/        Typer CLI / FastAPI Web
   templates/    单页工作台

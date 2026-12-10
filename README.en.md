@@ -28,11 +28,11 @@ python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
 cp .env.example .env        # use a synthetic or self-owned endpoint; never commit real keys
-python -m bingli intake --input examples/bingli-case.json --out draft.json
-python -m bingli review --input examples/bingli-case.json --out review.json
-python -m bingli confirm --bundle review.json
-python -m bingli show --review-id <id>
-uvicorn bingli.iface.web:app --reload
+python -m medical_record_qc intake --input examples/medical-record-qc-case.json --out draft.json
+python -m medical_record_qc review --input examples/medical-record-qc-case.json --out review.json
+python -m medical_record_qc confirm --bundle review.json
+python -m medical_record_qc show --review-id <id>
+uvicorn medical_record_qc.iface.web:app --reload
 ```
 
 CLI exit codes: invalid input `2`; model not configured `3`; model call/output failure `5`; confirmation failure `4`.

@@ -1,4 +1,4 @@
-"""End-to-end CLI and Web flows for bingli using a synthetic HTTP model."""
+"""End-to-end CLI and Web flows for medical_record_qc using a synthetic HTTP model."""
 
 from __future__ import annotations
 
@@ -13,18 +13,18 @@ from conftest import fresh_output, sample
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from bingli.iface.cli import app as cli_app
-from bingli.iface.web import app as web_app
+from medical_record_qc.iface.cli import app as cli_app
+from medical_record_qc.iface.web import app as web_app
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_PATH = ROOT / "examples" / "bingli-case.json"
+SAMPLE_PATH = ROOT / "examples" / "medical-record-qc-case.json"
 
 
 def test_cli_full_flow(
     model_server: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     db = tmp_path / "reviews.db"
-    monkeypatch.setenv("BINGLI_DB", str(db))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(db))
     runner = CliRunner()
     facts = tmp_path / "facts.json"
     bundle = tmp_path / "review.json"
@@ -63,7 +63,7 @@ def test_cli_full_flow(
 def test_cli_confirm_is_idempotent(
     model_server: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BINGLI_DB", str(tmp_path / "reviews.db"))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(tmp_path / "reviews.db"))
     runner = CliRunner()
     bundle = tmp_path / "review.json"
     assert (
@@ -106,7 +106,7 @@ def test_cli_invalid_input_exits_2(tmp_path: Path) -> None:
 
 
 def test_cli_export_missing_record_exits_4(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BINGLI_DB", str(tmp_path / "reviews.db"))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(tmp_path / "reviews.db"))
     result = CliRunner().invoke(
         cli_app,
         ["export", "--review-id", "missing", "--format", "json", "--out", str(tmp_path / "x.json")],
@@ -119,7 +119,7 @@ def test_web_flow_and_evidence_bundle(
 ) -> None:
     db = tmp_path / "reviews.db"
     evidence_path = tmp_path / "synthetic-http-evidence.json"
-    monkeypatch.setenv("BINGLI_DB", str(db))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(db))
     client = TestClient(web_app)
     home = client.get("/")
     assert home.status_code == 200
@@ -151,7 +151,7 @@ def test_web_flow_and_evidence_bundle(
     assert md_response.status_code == 200
     assert "filename*=UTF-8''" in md_response.headers["content-disposition"]
     evidence = {
-        "task_id": "next40-05-bingli-20261210",
+        "task_id": "next40-05-medical-record-qc-20261210",
         "artifact_kind": record["artifact_kind"],
         "case_id": record["case_id"],
         "request": model_server.requests[0],  # type: ignore[attr-defined]
@@ -177,7 +177,7 @@ def test_web_flow_and_evidence_bundle(
     evidence_path.write_text(
         json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    target = os.getenv("BINGLI_SYNTHETIC_EVIDENCE", "").strip()
+    target = os.getenv("MEDICAL_RECORD_QC_SYNTHETIC_EVIDENCE", "").strip()
     if target:
         Path(target).write_text(
             json.dumps(evidence, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
@@ -187,7 +187,7 @@ def test_web_flow_and_evidence_bundle(
 def test_web_home_and_model_status(
     model_server: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BINGLI_DB", str(tmp_path / "reviews.db"))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(tmp_path / "reviews.db"))
     client = TestClient(web_app)
     status = client.get("/api/model-status")
     assert status.status_code == 200
@@ -199,7 +199,7 @@ def test_web_home_and_model_status(
 
 
 def test_web_model_absent_returns_503(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BINGLI_DB", str(tmp_path / "reviews.db"))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(tmp_path / "reviews.db"))
     monkeypatch.delenv("LLM_BASE_URL", raising=False)
     monkeypatch.delenv("LLM_MODEL", raising=False)
     client = TestClient(web_app)
@@ -211,7 +211,7 @@ def test_web_model_absent_returns_503(tmp_path: Path, monkeypatch: pytest.Monkey
 def test_web_invalid_model_output_returns_422(
     model_server: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BINGLI_DB", str(tmp_path / "reviews.db"))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(tmp_path / "reviews.db"))
     bad = fresh_output()
     bad["items"][0]["priority"] = 99
     model_server.output = bad  # type: ignore[attr-defined]
@@ -223,7 +223,7 @@ def test_web_invalid_model_output_returns_422(
 def test_web_confirm_tampered_bundle_returns_422(
     model_server: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BINGLI_DB", str(tmp_path / "reviews.db"))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(tmp_path / "reviews.db"))
     client = TestClient(web_app)
     bundle = client.post("/api/review", json=sample()).json()
     bundle["review"]["summary"] = "篡改摘要"
@@ -235,7 +235,7 @@ def test_web_confirm_tampered_bundle_returns_422(
 def test_web_confirm_tampered_fact_returns_422(
     model_server: object, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("BINGLI_DB", str(tmp_path / "reviews.db"))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(tmp_path / "reviews.db"))
     client = TestClient(web_app)
     bundle = client.post("/api/review", json=sample()).json()
     bundle["case"]["record"]["documented_los_days"] = 9
@@ -245,7 +245,7 @@ def test_web_confirm_tampered_fact_returns_422(
 
 
 def test_web_intake_rejects_empty_sources(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BINGLI_DB", str(tmp_path / "reviews.db"))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(tmp_path / "reviews.db"))
     case = sample()
     case["sources"] = []
     response = TestClient(web_app).post("/api/intake", json=case)
@@ -254,7 +254,7 @@ def test_web_intake_rejects_empty_sources(tmp_path: Path, monkeypatch: pytest.Mo
 
 
 def test_web_missing_review_returns_404(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setenv("BINGLI_DB", str(tmp_path / "reviews.db"))
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(tmp_path / "reviews.db"))
     client = TestClient(web_app)
     assert client.get("/api/reviews/missing").status_code == 404
     assert client.get("/download/missing.json").status_code == 404

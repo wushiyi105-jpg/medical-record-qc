@@ -1,4 +1,4 @@
-"""Contract and deterministic hard-fact tests for bingli."""
+"""Contract and deterministic hard-fact tests for medical_record_qc."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ import copy
 import pytest
 from conftest import sample
 
-from bingli.domain.analysis import (
+from medical_record_qc.domain.analysis import (
     CaseValidationError,
     build_draft,
     canonical_payload,
@@ -18,7 +18,7 @@ from bingli.domain.analysis import (
 
 def test_sample_is_synthetic_and_deidentified() -> None:
     case = sample()
-    assert case["case_id"] == "bingli-synthetic-001"
+    assert case["case_id"] == "medical-record-qc-synthetic-001"
     assert case["synthetic"] is True
     assert case["record"]["deidentified"] is True
     assert case["record"]["synthetic"] is True
@@ -35,7 +35,7 @@ def test_draft_is_facts_ready_and_digest_bound() -> None:
     assert draft["artifact_kind"] == "编码差异修订单"
     assert len(draft["input_sha256"]) == 64
     assert len(draft["hard_facts_sha256"]) == 64
-    assert draft["hard_facts"]["schema"] == "bingli.hard_facts.v1"
+    assert draft["hard_facts"]["schema"] == "medical_record_qc.hard_facts.v1"
 
 
 def test_candidate_count_and_critical_set() -> None:

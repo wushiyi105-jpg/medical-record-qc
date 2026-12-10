@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓属于 `next40-20261210`，任务 ID `next40-05-bingli-20261210`。
+本仓属于 `next40-20261210`，任务 ID `next40-05-medical-record-qc-20261210`。
 
 ## 必读
 
@@ -10,10 +10,10 @@
 
 ## 工程入口
 
-- CLI：`python -m bingli intake --input examples/bingli-case.json --out draft.json`
-- 模型复核：`python -m bingli review --input examples/bingli-case.json --out review.json`
-- 人工确认：`python -m bingli confirm --bundle review.json`
-- Web：`uvicorn bingli.iface.web:app`
+- CLI：`python -m medical_record_qc intake --input examples/medical-record-qc-case.json --out draft.json`
+- 模型复核：`python -m medical_record_qc review --input examples/medical-record-qc-case.json --out review.json`
+- 人工确认：`python -m medical_record_qc confirm --bundle review.json`
+- Web：`uvicorn medical_record_qc.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

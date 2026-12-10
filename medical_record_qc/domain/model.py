@@ -1,4 +1,4 @@
-"""Runtime OpenAI-compatible model call and strict output guard for bingli."""
+"""Runtime OpenAI-compatible model call and strict output guard for medical_record_qc."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from typing import Any
 from urllib.parse import urlparse
 
-from bingli.domain.analysis import sha256_value
+from medical_record_qc.domain.analysis import sha256_value
 
 ALLOWED_STANCE = {"revise_candidates", "query_evidence", "mixed", "insufficient_evidence"}
 ALLOWED_SEVERITY = {"low", "medium", "high"}

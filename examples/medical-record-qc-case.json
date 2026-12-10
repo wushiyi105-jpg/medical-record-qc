@@ -1,5 +1,5 @@
 {
-  "case_id": "bingli-synthetic-001",
+  "case_id": "medical-record-qc-synthetic-001",
   "title": "病案质控",
   "context": "合成已去标识病案，仅用于产品验证与合成模型证据；不代表真实患者或实时编码库。",
   "jurisdiction": "中国 / 合成教学场景",
