@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="hero">
+  <p class="eyebrow">编码差异修订单</p>
+  <h1>先查编码证据，再提修订候选</h1>
+  <p class="lead">规则层先逐条核对编码目录、病案证据、首页勾稽、主诊断顺序、操作关联、住院天数与规则版本，
+  算出不可被模型改写的硬事实；运行时模型必须先用只读工具查证据，再从已触发差异里选事项、判断严重度、
+  写修订候选，经来源、编码与数字门禁校验后由你确认保存。
+  新的先查后定入口是 <code>/api/agent</code>；旧的一步式接口 <code>/api/review</code> 仍保留，仅用于对照。</p>
+  <div class="actions">
+    <a class="btn primary" href="/app">打开工作台</a>
+    <a class="btn" href="/assistant">看模型对照</a>
+  </div>
+</section>
+
+<section class="grid four">
+  <article class="card"><h2>判断</h2><p>3–5 项差异，覆盖关键差异与用户关注点；立场四选一，不允许自由发挥。</p></article>
+  <article class="card"><h2>解释</h2><p>规划轨迹逐条记录查了哪个工具、看到什么、为什么这样判断。</p></article>
+  <article class="card"><h2>生成</h2><p>摘要与差异条目中文成文；编码候选必须来自目录允许集合，名称逐字一致。</p></article>
+  <article class="card"><h2>规划</h2><p>tool-or-final 协议，最多 5 步；final 前必须至少成功查一次工具。</p></article>
+</section>
+
+<section class="panel">
+  <h2>落位表</h2>
+  <table class="stack">
+    <thead><tr><th>环节</th><th>谁做</th><th>产物</th></tr></thead>
+    <tbody>
+      <tr><td data-label="环节">硬事实</td><td data-label="谁做">规则层</td><td data-label="产物">主诊断、首页、住院天数、文书、规则版本</td></tr>
+      <tr><td data-label="环节">查证据</td><td data-label="谁做">运行时模型调只读工具</td><td data-label="产物">有 SHA 的观测记录</td></tr>
+      <tr><td data-label="环节">写判断</td><td data-label="谁做">运行时模型</td><td data-label="产物">摘要 + 差异条目 + 修订候选</td></tr>
+      <tr><td data-label="环节">确认保存</td><td data-label="谁做">你</td><td data-label="产物">正式修订单 + JSON/Markdown</td></tr>
+    </tbody>
+  </table>
+</section>
+{% endblock %}

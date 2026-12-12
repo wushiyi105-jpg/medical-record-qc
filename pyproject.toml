@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "medical_record_qc"
-version = "0.3.0"
+version = "0.4.0"
 description = "病案质控：病案编码专岗工具(对标 record-coding-evidence)"
 readme = "README.md"
 requires-python = ">=3.10"

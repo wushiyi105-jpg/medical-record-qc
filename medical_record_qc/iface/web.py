@@ -4,14 +4,22 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
 from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import Body, FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from medical_record_qc import __version__
+from medical_record_qc.domain.ai_settings import (
+    apply_env,
+    clear_key,
+    probe_saved,
+    save_settings,
+    settings_view,
+)
 from medical_record_qc.domain.analysis import CaseValidationError
 from medical_record_qc.domain.engine import (
     ConfirmError,
@@ -20,6 +28,7 @@ from medical_record_qc.domain.engine import (
     export_json,
     export_markdown,
     make_review_bundle,
+    run_agent_review,
 )
 from medical_record_qc.domain.model import (
     ModelCallError,
@@ -28,16 +37,35 @@ from medical_record_qc.domain.model import (
     model_config,
     run_model,
 )
+from medical_record_qc.domain.plan import PlanError
+from medical_record_qc.domain.render import SEVERITY_LABELS, STANCE_LABELS
 from medical_record_qc.domain.store import ReviewStore
 
-ROOT = Path(__file__).resolve().parents[2]
 app = FastAPI(title="病案质控", version=__version__)
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
+PKG = Path(__file__).resolve().parents[1]
+templates = Jinja2Templates(directory=str(PKG / "templates"))
+app.mount("/static", StaticFiles(directory=str(PKG / "static")), name="static")
+
+_state: dict[str, bool] = {"env": False}
+
+
+@app.middleware("http")
+async def lazy_settings(request: Request, call_next: Any) -> Any:
+    if not _state["env"]:
+        _state["env"] = True
+        apply_env()
+    return await call_next(request)
+
+
+def page(request: Request, name: str, context: dict[str, Any] | None = None) -> HTMLResponse:
+    base = {"request": request, "version": __version__}
+    base.update(context or {})
+    return templates.TemplateResponse(request=request, name=name, context=base)
 
 
 def _sample_path() -> Path:
     candidates = [
-        ROOT / "examples" / "medical-record-qc-case.json",
+        PKG.parent / "examples" / "medical-record-qc-case.json",
         Path.cwd() / "examples" / "medical-record-qc-case.json",
     ]
     for candidate in candidates:
@@ -47,18 +75,92 @@ def _sample_path() -> Path:
 
 
 @app.get("/", response_class=HTMLResponse)
-def index(request: Request) -> HTMLResponse:
-    return templates.TemplateResponse(
-        request=request,
-        name="index.html",
-        context={
-            "title": "病案质控",
-            "difference": "病案编码专岗工具(对标 record-coding-evidence)",
-            "model_task": "识别主诊断与编码证据不一致处并提出可核对修订候选",
-            "artifact": "编码差异修订单",
-            "stage": "B · 规则硬事实 + 运行时模型候选 + 人工确认",
+def landing(request: Request) -> HTMLResponse:
+    return page(request, "landing.html", {"title": "病案质控", "active": "home"})
+
+
+@app.get("/app", response_class=HTMLResponse)
+def workbench(request: Request) -> HTMLResponse:
+    return page(
+        request,
+        "app_home.html",
+        {"title": "工作台", "active": "app", "record_count": len(ReviewStore().list())},
+    )
+
+
+@app.get("/records", response_class=HTMLResponse)
+def record_list(request: Request) -> HTMLResponse:
+    rows = []
+    for record in ReviewStore().list():
+        rows.append(
+            {
+                "review_id": record["review_id"],
+                "title": record["title"],
+                "record_id": record["hard_facts"]["record"]["record_id"],
+                "stance": STANCE_LABELS.get(record["review"]["stance"], record["review"]["stance"]),
+                "data_as_of": record["data_as_of"],
+            }
+        )
+    return page(
+        request,
+        "records.html",
+        {"title": "修订单库", "active": "records", "records": rows},
+    )
+
+
+@app.get("/records/{review_id}", response_class=HTMLResponse)
+def record_detail(request: Request, review_id: str) -> HTMLResponse:
+    record = ReviewStore().get(review_id)
+    if not record:
+        raise HTTPException(status_code=404, detail="review not found")
+    metrics = [
+        record["hard_facts"]["metrics"][key]
+        for key in (
+            "main_diagnosis",
+            "secondary_diagnoses",
+            "home_page",
+            "computed_los",
+            "documented_los",
+            "home_page_los",
+            "procedures",
+            "required_sections",
+            "rule_versions",
+            "specificity_options",
+        )
+    ]
+    titles = {item["diff_id"]: item["title"] for item in record["candidates"]}
+    return page(
+        request,
+        "record_detail.html",
+        {
+            "title": record["title"],
+            "active": "records",
+            "record": record,
+            "metrics": metrics,
+            "diff_titles": titles,
+            "stance": STANCE_LABELS.get(record["review"]["stance"], record["review"]["stance"]),
+            "severity_labels": SEVERITY_LABELS,
         },
     )
+
+
+@app.get("/assistant", response_class=HTMLResponse)
+def assistant(request: Request) -> HTMLResponse:
+    return page(request, "assistant.html", {"title": "模型对照", "active": "assistant"})
+
+
+@app.get("/settings/ai", response_class=HTMLResponse)
+def settings_page(request: Request) -> HTMLResponse:
+    return page(
+        request,
+        "settings_ai.html",
+        {"title": "AI 设置", "active": "settings", "view": settings_view()},
+    )
+
+
+@app.get("/help", response_class=HTMLResponse)
+def help_page(request: Request) -> HTMLResponse:
+    return page(request, "help.html", {"title": "帮助", "active": "help"})
 
 
 @app.get("/api/sample")
@@ -79,20 +181,45 @@ def model_status() -> dict[str, Any]:
         "status": "configured",
         "provider": "openai-compatible",
         "model": config["model"],
+        "host": config["base_url"],
         "timeout_seconds": config["timeout"],
     }
 
 
+@app.get("/api/stats")
+def stats() -> dict[str, int]:
+    records = ReviewStore().list()
+    return {
+        "records": len(records),
+        "confirmed": sum(1 for record in records if record["status"] == "confirmed"),
+        "agent_records": sum(1 for record in records if record.get("stage") == "agent"),
+    }
+
+
 @app.post("/api/intake")
-def intake(case: dict[str, Any]) -> dict[str, Any]:
+def intake(case: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
     try:
         return build_draft(case)
     except CaseValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
+@app.post("/api/agent")
+def agent(case: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+    try:
+        return run_agent_review(case)
+    except CaseValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ModelConfigError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ModelCallError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+    except (PlanError, ModelOutputError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
 @app.post("/api/review")
-def review(case: dict[str, Any]) -> dict[str, Any]:
+def review(case: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
     try:
         draft = build_draft(case)
     except CaseValidationError as exc:
@@ -112,10 +239,12 @@ def review(case: dict[str, Any]) -> dict[str, Any]:
 
 
 @app.post("/api/confirm")
-def confirm(bundle: dict[str, Any]) -> dict[str, Any]:
+def confirm(bundle: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
     try:
-        return confirm_bundle(bundle)
+        return confirm_bundle(bundle, ReviewStore())
     except ConfirmError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except (CaseValidationError, ModelOutputError, PlanError) as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
@@ -125,6 +254,38 @@ def get_review(review_id: str) -> dict[str, Any]:
     if not record:
         raise HTTPException(status_code=404, detail="review not found")
     return record
+
+
+@app.get("/api/settings")
+def read_settings() -> dict[str, Any]:
+    return settings_view()
+
+
+@app.post("/api/settings")
+def write_settings(payload: Annotated[dict[str, Any], Body()]) -> dict[str, Any]:
+    try:
+        return save_settings(
+            str(payload.get("base_url", "")),
+            str(payload.get("model", "")),
+            payload.get("api_key") if isinstance(payload.get("api_key"), str) else None,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/settings/probe")
+def probe_settings() -> dict[str, Any]:
+    try:
+        return probe_saved()
+    except ModelConfigError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ModelCallError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@app.post("/api/settings/clear")
+def clear_settings() -> dict[str, Any]:
+    return clear_key()
 
 
 def _content_disposition(extension: str, review_id: str, filename: str) -> dict[str, str]:

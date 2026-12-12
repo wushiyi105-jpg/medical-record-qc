@@ -130,7 +130,9 @@ class _Handler(BaseHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(b'{"error":"synthetic failure"}')
             return
-        content = json.dumps(self.server.output, ensure_ascii=False)  # type: ignore[attr-defined]
+        queue = self.server.responses  # type: ignore[attr-defined]
+        output = queue.pop(0) if queue else self.server.output  # type: ignore[attr-defined]
+        content = json.dumps(output, ensure_ascii=False)
         envelope = {"choices": [{"message": {"content": content}}]}
         payload = json.dumps(envelope, ensure_ascii=False).encode("utf-8")
         self.send_response(200)
@@ -148,6 +150,7 @@ def model_server(monkeypatch: pytest.MonkeyPatch) -> Any:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     server.requests = []  # type: ignore[attr-defined]
     server.output = fresh_output()  # type: ignore[attr-defined]
+    server.responses = []  # type: ignore[attr-defined]
     server.fail_status = 0  # type: ignore[attr-defined]
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()

@@ -2,52 +2,55 @@
 
 - 批次：`next40-20261210`
 - 任务 ID：`next40-05-medical-record-qc-20261210`
-- 当前阶段：B（基础闭环）
+- 当前阶段：C（阶段 C 自检完成）
 - 核心模型任务：识别主诊断与编码证据不一致处并提出可核对修订候选
 - 正式产物：编码差异修订单
 
 ## 模型职责
 
-运行时模型接收程序生成的硬事实、10 个固定候选、来源、编码目录、证据和 `user_focus`，输出：
+运行时模型不再一次性“看全部材料直接写结论”，而是逐轮只做一个动作：
 
-- `summary`：不超过 500 字的复核摘要；
-- `stance`：`revise_candidates` / `query_evidence` / `mixed` / `insufficient_evidence`；
-- `focus_refs`：逐字覆盖用户关注点；
-- `items`：3–5 项，每项含 `diff_id`、`priority`、`severity`、`finding`、`proposed_action`、`proposed_code`、`proposed_text`、`rationale`、`source_refs`、`evidence_refs`。
+1. `tool`：调用一个只读工具，参数只能是该工具声明的键；
+2. `final`：给出 `summary`、`stance`、`focus_refs` 与 `items`。
 
-模型只能从候选中选择，不能新增候选、改写硬事实或编造编码/来源。正式对象必须经过人工确认；确认时重新核算输入、硬事实和模型输出 SHA。
+协议约束：最多 5 步；final 之前必须至少成功调用一次工具；未知工具、缺参、多参、非字符串参数会记失败步骤并允许模型改道；步数用尽未 final 直接拒绝。规划轨迹逐步保存 `tool`、`args`、`reason`、`ok`、`observation`、`observation_sha256` 与 `error`，确认时复核。
 
-## 门禁
+## 只读工具（8 个）
 
-- 候选子集：`diff_id` 必须来自程序候选。
-- 关键覆盖：`critical_diff_ids` 必须全部出现在 `items`。
-- 关注点：`focus_refs` 必须精确覆盖 `user_focus`。
-- 优先级：降序排列，1–5。
-- 来源与证据：必须是候选 `source_ids` / `evidence_ids` 的子集，且证据来源必须同时列入 `source_refs`。
-- 编码：`proposed_code` 必须是候选 `allowed_codes`；`proposed_text` 必须与目录文本逐字一致；无代码时不得给名称。
-- 数字：输出中的阿拉伯数字和百分数必须能在硬事实、候选或目录文本中逐字回溯。
+| 工具 | 作用 |
+| --- | --- |
+| `case_profile` | 病案概况、地区/基准日、诊断与操作数量、关注点、候选与关键差异、来源数 |
+| `diagnosis_detail` | 按序号读角色、编码、病案文本、目录文本、入院时存在、资源强度、证据 |
+| `code_lookup` | 按编码读分类、名称、includes、来源 |
+| `home_page_detail` | 首页主诊断、其他诊断、操作编码、填报天数、主要证据 |
+| `metric_lookup` | 按指标键读 metrics 显示值或 derived 原始值 |
+| `candidate_detail` | 按 diff_id 读规则、指标显示、允许编码、来源、证据、关注点键 |
+| `evidence_lookup` | 按 E: 编号读章节、日期、原文、来源版本 |
+| `rule_lookup` | 按规则编号读标题、规则原文、来源、生效日期 |
 
-## 规则职责与硬事实
+## 四能力落位
 
-编码规则、首页勾稽、主诊断一致性和住院天数由程序先算，包括：
+- **判断**：只在已触发差异中选 3–5 项；必须覆盖 `critical_diff_ids`；`focus_refs` 逐字覆盖 `user_focus`；stance 四选一；priority 降序。
+- **解释**：`explanation` 逐步说明查了哪个工具、成功与否、理由；`reason` 每步必填。
+- **生成**：摘要与差异条目中文成文；`proposed_code` 必须属于候选 `allowed_codes`，`proposed_text` 必须与目录文本逐字一致，无代码不得给名称。
+- **规划**：tool-or-final 协议 + 步数上限 + final 前成功工具 + 观测 SHA。
 
-- 按入院/出院日期核算天数与首页填报差异；
-- 主诊断目录文本与证据命中、证据支持的更具体编码；
-- 主诊断资源强度与其他诊断最高资源强度；
-- 首页诊断/操作勾稽、操作缺证、操作关联诊断序号；
-- 必需文书缺失、晚于出院日生效的规则。
+## 既有门禁（阶段 B 保留）
+
+- 来源与证据必须是候选 `source_ids` / `evidence_ids` 子集，证据来源必须同时列入 `source_refs`。
+- 输出中的阿拉伯数字与百分数必须能在硬事实、候选 display 或目录文本中逐字回溯。
+- 硬事实由程序计算：主诊断与目录文本、住院天数核算、首页勾稽、操作缺证与关联、必需文书、规则生效日期。
 
 ## 失败语义
 
 - 无模型配置：CLI 退出 3；Web `503`。
 - 模型传输失败：CLI 退出 5；Web `502`。
-- 非法模型输出：CLI 退出 5；Web `422`。
+- 规划非法/步数超限/输出门禁失败：CLI 退出 5；Web `422`。
 - 确认失败或篡改：CLI 退出 4；Web `422`。
 - 输入校验失败：CLI 退出 2；Web `422`。
 
 ## 当前证据与限制
 
-- 已实现：去标识/隐私校验、硬事实、10 个候选、合成 OpenAI 兼容 HTTP 调用、模型门禁、SQLite 持久化、人工确认、JSON/Markdown 导出、CLI/Web 工作台、契约/流程测试。
-- 已有本地 smoke：合成样例 `facts_ready`、8 个候选、3 个关键差异；合成 HTTP 模型输出 `validated`；确认后 `confirmed`，三项 SHA 可复算。
-- 未有：真实病案、真实 ICD 目录/官方规则、真实模型效果证明、浏览器截图或手机视口证据。
-- 本页及产物不构成临床诊断、治疗、报销、编码或法律结论。
+- 已实现：BYOK、8 工具、规划循环、四能力、7 页 UI、SQLite 持久化、人工确认、JSON/Markdown 导出、契约/流程/阶段 C 测试。
+- 已有本地合成证据：7 路由 200、agent 4 步 3 工具、确认入库、详情含轨迹、JSON 29537B / MD 8575B、BYOK 掩码与 502、坏输入 422。
+- 未有：真实病案、真实 ICD 目录/官方规则、真实模型效果证明；本页及产物不构成临床诊断、治疗、报销、编码或法律结论。

@@ -4,7 +4,7 @@
 
 ## 当前阶段
 
-阶段 B 基础闭环已实现：规则产出 `facts_ready` 草稿；模型从候选中选择并给出修订候选，输出经候选、来源、证据、编码和数字门禁；人工确认后生成不可改写的正式“编码差异修订单”，支持 JSON/Markdown 导出。
+阶段 C 已完成：运行时模型通过只读工具先查编码证据，再按 tool-or-final 协议写出 `summary`、`stance`、`focus_refs` 与 3–5 项修订候选；规划轨迹逐步记录工具、参数、观测 SHA 与理由。输出经候选、关键差异、来源、证据、编码与数字门禁后由病案编码专业人员确认，生成不可改写的正式“编码差异修订单”，支持 JSON/Markdown 导出。工作台为 7 页（落地、工作台、修订单库、详情、模型对照、AI 设置、帮助），模型地址与 Key 由用户在本机设置。
 
 本仓仅使用合成样例，不包含真实病案、真实 ICD 目录或官方规则；样例与模型输出不代表临床、编码、报销或法律结论。
 
@@ -19,9 +19,10 @@
 ## 处理流程
 
 1. `intake`：校验去标识与隐私字段、日期、文书、编码目录、证据引用和首页字段，计算硬事实与差异候选。
-2. `review`：调用运行时模型，模型从候选中选择并给出 `summary`、`stance`、`focus_refs` 与 3–5 项修订候选，经门禁校验后生成待确认 bundle。
-3. `confirm`：重新核算输入、硬事实和模型输出 SHA，写入 SQLite，返回 `status=confirmed` 的正式对象。
-4. `show` / `export`：回读或导出 JSON / Markdown；Web 工作台可完成同一闭环。
+2. `agent`：运行时模型逐轮只做两件事——调用一个只读工具（`case_profile`/`diagnosis_detail`/`code_lookup`/`home_page_detail`/`metric_lookup`/`candidate_detail`/`evidence_lookup`/`rule_lookup`），或给出最终修订单；最多 5 步，final 前必须成功调用工具。轨迹与观测 SHA 一并写入 bundle。
+3. `review`（旧一步式对照）：单轮调用模型，从候选中选择并给出修订候选；保留用于前后对照。
+4. `confirm`：重新核算输入、硬事实、模型输出与规划轨迹 SHA，写入 SQLite，返回 `status=confirmed` 的正式对象。
+5. `show` / `export`：回读或导出 JSON / Markdown；Web 工作台可完成同一闭环。
 
 ## 快速开始
 
@@ -31,15 +32,15 @@ python -m venv .venv
 pip install -e ".[dev]"
 cp .env.example .env        # 填入合成或自备模型端点，不要提交真实 Key
 python -m medical_record_qc intake --input examples/medical-record-qc-case.json --out draft.json
-python -m medical_record_qc review --input examples/medical-record-qc-case.json --out review.json
+python -m medical_record_qc agent --input examples/medical-record-qc-case.json --out review.json
 python -m medical_record_qc confirm --bundle review.json
 python -m medical_record_qc show --review-id <id>
 uvicorn medical_record_qc.iface.web:app --reload
 ```
 
-- CLI 退出码：输入错误 `2`；无模型 `3`；模型调用/输出失败 `5`；确认失败 `4`。
-- Web：`GET /` 工作台；`POST /api/intake`、`POST /api/review`、`POST /api/confirm`；`GET /api/reviews/{id}`；`GET /download/{id}.json|md`；`GET /healthz`。
-- Web 失败语义：无模型 `503`，模型传输失败 `502`，非法模型输出或确认失败 `422`。
+- CLI 退出码：输入错误 `2`；无模型 `3`；模型调用/规划/输出失败 `5`；确认失败 `4`。
+- Web：`/` 落地、`/app` 工作台、`/records` 修订单库、`/assistant` 模型对照、`/settings/ai` BYOK、`/help`；接口 `POST /api/intake`、`POST /api/agent`、`POST /api/review`（旧对照）、`POST /api/confirm`、`GET /api/reviews/{id}`、`GET /api/stats`、`GET/POST /api/settings`、`POST /api/settings/probe|clear`、`GET /download/{id}.json|md`、`GET /healthz`。
+- Web 失败语义：无模型 `503`，模型传输失败 `502`，非法规划/输出或确认失败 `422`。
 
 ## 输入样例
 

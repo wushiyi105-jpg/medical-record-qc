@@ -1,0 +1,31 @@
+{% set active = active|default('') %}<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ title }} · 病案质控</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap bar">
+    <a class="brand" href="/">病案质控 <span>medical-record-qc</span></a>
+    <nav class="nav" aria-label="主导航">
+      <a href="/app" class="{{ 'on' if active == 'app' }}">工作台</a>
+      <a href="/records" class="{{ 'on' if active == 'records' }}">修订单库</a>
+      <a href="/assistant" class="{{ 'on' if active == 'assistant' }}">模型对照</a>
+      <a href="/settings/ai" class="{{ 'on' if active == 'settings' }}">AI 设置</a>
+      <a href="/help" class="{{ 'on' if active == 'help' }}">帮助</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+{% block body %}{% endblock %}
+</main>
+<footer class="foot wrap">
+  <p>病案编码专岗视角：只核对编码证据一致性，不做临床诊断、治疗或报销结论。</p>
+  <p><span id="ver">v{{ version }}</span> · 合成病案与模型结果均需病案编码专业人员复核。</p>
+</footer>
+<script src="/static/app.js" defer></script>
+</body>
+</html>

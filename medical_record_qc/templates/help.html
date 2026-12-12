@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block body %}
+<section class="head">
+  <div>
+    <p class="eyebrow">帮助</p>
+    <h1>怎么用这份修订单</h1>
+  </div>
+</section>
+
+<section class="panel">
+  <h2>四步</h2>
+  <ol class="steps">
+    <li><strong>载入病案</strong>：用样例或粘贴已去标识、已授权的病案 JSON。</li>
+    <li><strong>看硬事实</strong>：主诊断、目录文本、证据命中、首页勾稽、住院天数、文书完整性与规则版本由规则层计算。</li>
+    <li><strong>运行模型</strong>：模型逐轮只做两件事——查一个只读工具，或给出最终修订单；最多 5 步，final 前必须查过。</li>
+    <li><strong>确认保存</strong>：核对来源、编码与人工复核事项后确认，生成正式修订单并导出 JSON / Markdown。</li>
+  </ol>
+</section>
+
+<section class="panel">
+  <h2>门禁</h2>
+  <ul>
+    <li>只能从已触发差异中选 3–5 项，关键差异不可漏，用户关注点必须覆盖。</li>
+    <li>文本中的数字必须逐字出现在硬事实、候选或目录的显示值里，否则拒绝。</li>
+    <li>来源与证据必须是该差异的子集，证据来源必须在来源列表里。</li>
+    <li>修订编码必须是候选允许集合；名称必须与目录文本逐字一致。</li>
+    <li>确认时重算硬事实、模型输出与规划轨迹 SHA；任何改动都会拒绝保存。</li>
+  </ul>
+</section>
+
+<section class="panel">
+  <h2>边界</h2>
+  <p>本工具只做编码证据一致性核对与修订候选整理，不替代病案编码专业人员复核，不构成临床诊断、治疗、报销或法律结论。合成数据与合成模型输出都不能当作真实病案。</p>
+</section>
+{% endblock %}

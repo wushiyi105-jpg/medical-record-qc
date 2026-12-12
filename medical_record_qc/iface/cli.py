@@ -20,6 +20,7 @@ from medical_record_qc.domain.engine import (
     load_case,
     load_review_bundle,
     make_review_bundle,
+    run_agent_review,
 )
 from medical_record_qc.domain.model import (
     ModelCallError,
@@ -28,6 +29,7 @@ from medical_record_qc.domain.model import (
     model_config,
     run_model,
 )
+from medical_record_qc.domain.plan import PlanError
 from medical_record_qc.domain.store import ReviewStore
 
 app = typer.Typer(help="病案质控：病案编码专岗工具(对标 record-coding-evidence)")
@@ -83,6 +85,36 @@ def review(
     console.print(
         f"[green]review_ready[/green] bundle={out} items={len(bundle['review']['items'])} "
         f"model_run={model_run['run_id']}"
+    )
+
+
+@app.command()
+def agent(
+    input_path: Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False)],
+    out: Annotated[Path, typer.Option("--out", "-o", dir_okay=False)],
+) -> None:
+    """Run the planning model: query read-only tools first, then draft a revision order."""
+    try:
+        case = load_case(input_path)
+    except (CaseValidationError, json.JSONDecodeError, OSError) as exc:
+        console.print(f"[red]输入无效：{exc}[/red]")
+        raise typer.Exit(2) from exc
+    try:
+        bundle = run_agent_review(case)
+    except ModelConfigError as exc:
+        console.print(f"[red]模型未配置：{exc}[/red]")
+        raise typer.Exit(3) from exc
+    except ModelCallError as exc:
+        console.print(f"[red]模型调用失败：{exc}[/red]")
+        raise typer.Exit(5) from exc
+    except (PlanError, ModelOutputError) as exc:
+        console.print(f"[red]规划或输出门禁失败：{exc}[/red]")
+        raise typer.Exit(5) from exc
+    _write_json(out, bundle)
+    summary = bundle["plan"]["summary"]
+    console.print(
+        f"[green]review_ready[/green] bundle={out} steps={summary['step_count']} "
+        f"tools={summary['tool_calls']} run={bundle['model_run']['run_id']}"
     )
 
 
