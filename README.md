@@ -67,4 +67,4 @@ tests/          契约、模型门禁与 CLI/Web 流程测试
 
 ## 作者
 
-Alistair Monroe · GitHub @wuAlistair Monroe105-jpg · ValterRandy@outlook.com
+Alistair Monroe · GitHub @wushiyi105-jpg · ValterRandy@outlook.com
