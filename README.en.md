@@ -47,4 +47,4 @@ Web: `GET /` workbench; `POST /api/intake`, `/api/review`, `/api/confirm`; `GET 
 
 ## Author
 
-Julian Ashford · GitHub @wuJulian Ashford105-jpg · ValterRandy@outlook.com
+Alistair Monroe · GitHub @wuAlistair Monroe105-jpg · ValterRandy@outlook.com

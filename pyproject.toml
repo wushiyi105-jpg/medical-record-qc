@@ -9,7 +9,7 @@ description = "病案质控：病案编码专岗工具(对标 record-coding-evid
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "Julian Ashford", email = "ValterRandy@outlook.com" }]
+authors = [{ name = "Alistair Monroe", email = "ValterRandy@outlook.com" }]
 dependencies = [
   "fastapi>=0.115,<1",
   "uvicorn>=0.30,<1",
