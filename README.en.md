@@ -47,4 +47,4 @@ Web: `GET /` workbench; `POST /api/intake`, `/api/review`, `/api/confirm`; `GET 
 
 ## Author
 
-Xiaomi · GitHub @wushiyi105-jpg · 17612850106
+Julian Ashford · GitHub @wuJulian Ashford105-jpg · ValterRandy@outlook.com

@@ -67,4 +67,4 @@ tests/          契约、模型门禁与 CLI/Web 流程测试
 
 ## 作者
 
-Xiaomi · GitHub @wushiyi105-jpg · 17612850106
+Julian Ashford · GitHub @wuJulian Ashford105-jpg · ValterRandy@outlook.com
