@@ -28,6 +28,7 @@ jobs:
       - name: Test
         env:
           MEDICAL_RECORD_QC_SYNTHETIC_EVIDENCE: ${{ github.workspace }}/synthetic-http-evidence.json
+          MEDICAL_RECORD_QC_EVIDENCE_DIR: ${{ github.workspace }}/test-evidence
         run: pytest -q --junitxml=junit.xml
       - name: Upload JUnit
         if: always()
@@ -41,7 +42,9 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: synthetic-evidence-${{ matrix.python-version }}
-          path: synthetic-http-evidence.json
+          path: |
+            synthetic-http-evidence.json
+            test-evidence/
           if-no-files-found: warn
       - name: Wheel external install and CLI smoke
         run: |

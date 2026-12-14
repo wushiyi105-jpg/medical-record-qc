@@ -151,7 +151,7 @@ def test_web_flow_and_evidence_bundle(
     assert md_response.status_code == 200
     assert "filename*=UTF-8''" in md_response.headers["content-disposition"]
     evidence = {
-        "task_id": "next40-05-medical-record-qc-20261210",
+        "task_id": "next40-05-medical-record-qc-fix-9bcd4b5-20261214",
         "artifact_kind": record["artifact_kind"],
         "case_id": record["case_id"],
         "request": model_server.requests[0],  # type: ignore[attr-defined]

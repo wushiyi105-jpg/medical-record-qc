@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.1 - 2026-12-14
+
+- 修复 MRQ-R1：确认阶段重算 draft 并逐工具重放成功/失败轨迹，重算观测 SHA、summary、explanation 与 capabilities；stage/version 与 base/agent 结构绑定，base 拒绝携带 plan/capabilities/explanation，agent 必须带 plan 并核 request SHA、decisions。
+- 修复 MRQ-R2：每次业务、设置页和探测实时解析有效配置；外部非空 `LLM_*` 优先，否则应用数据库。保存/清除应用 Key 不再写入进程环境，页面同时展示应用保存值、生效值和来源。
+- 修复 MRQ-R3：store 唯一键改为 `(case_id, input_sha256, output_sha256)` 并迁移旧表；新增固定输入双合法 final 实际 JSON/Markdown/plan/模型交换/manifest 证据、工具失败恢复证据和两合成端点设置即时生效测试；CI 上传 `test-evidence/`。
+- 版本 0.4.1；0.4.0 不移动、不重推。
+
 ## 0.4.0 - 2026-12-12
 
 - 阶段 C：新增 8 个只读工具与 tool-or-final 规划协议（最多 5 步，final 前必须成功查工具），规划轨迹记录工具、参数、理由、观测 SHA 与错误。

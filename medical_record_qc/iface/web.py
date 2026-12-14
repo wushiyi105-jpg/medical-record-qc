@@ -14,7 +14,6 @@ from fastapi.templating import Jinja2Templates
 
 from medical_record_qc import __version__
 from medical_record_qc.domain.ai_settings import (
-    apply_env,
     clear_key,
     probe_saved,
     save_settings,
@@ -45,16 +44,6 @@ app = FastAPI(title="病案质控", version=__version__)
 PKG = Path(__file__).resolve().parents[1]
 templates = Jinja2Templates(directory=str(PKG / "templates"))
 app.mount("/static", StaticFiles(directory=str(PKG / "static")), name="static")
-
-_state: dict[str, bool] = {"env": False}
-
-
-@app.middleware("http")
-async def lazy_settings(request: Request, call_next: Any) -> Any:
-    if not _state["env"]:
-        _state["env"] = True
-        apply_env()
-    return await call_next(request)
 
 
 def page(request: Request, name: str, context: dict[str, Any] | None = None) -> HTMLResponse:

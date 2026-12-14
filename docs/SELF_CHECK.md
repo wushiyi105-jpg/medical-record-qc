@@ -1,9 +1,15 @@
 # 阶段 C 自检（2026-12-12）
 
 - 批次：`next40-20261210`
-- 任务：`next40-05-medical-record-qc-20261210`
-- 版本：`0.4.0`
+- 任务：`next40-05-medical-record-qc-20261210`；第3轮修复 `next40-05-medical-record-qc-fix-9bcd4b5-20261214`
+- 版本：`0.4.1`
 - 自评：**85 / 100**
+
+## 0.4.1 MRQ-R1/R2/R3 修复自检（2026-12-14）
+
+- `ruff check .` 全绿；`compileall` 通过。
+- 合成 HTTP 冒烟（`TestClient` + 本地脚本化模型端点，不用真实 Key）：固定输入 A/B 两份合法 final 分别 5/4 项确认，review_id、输出 SHA 和下载 JSON/Markdown 均不同；失败工具 `metric_lookup` 后改查 `case_profile` 可恢复确认；设置页保存 A→业务走 A，保存 B→业务走 B，清应用 Key 后业务不再发送 Bearer。
+- 未在本机运行项目 pytest/E2E；正式用例、JUnit 与 `test-evidence/` 以远端同 SHA CI 为准。
 
 | 维度 | 分 | 依据 |
 | --- | --- | --- |

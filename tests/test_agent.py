@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 
 import pytest
 from conftest import fresh_output, sample
@@ -29,13 +31,6 @@ def case() -> dict:
 @pytest.fixture
 def draft(case: dict) -> dict:
     return build_draft(case)
-
-
-@pytest.fixture
-def db(tmp_path, monkeypatch) -> str:
-    path = tmp_path / "reviews.db"
-    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(path))
-    return str(path)
 
 
 def test_tool_registry_lists_eight_read_only_tools(draft, case):
@@ -165,6 +160,72 @@ def test_confirm_rejects_plan_without_observation(case, model_server, db):
     bundle["plan"]["trace"][0]["observation_sha256"] = ""
     with pytest.raises(ConfirmError):
         confirm_bundle(copy.deepcopy(bundle), ReviewStore())
+
+
+def _observation_digest(observation: dict) -> str:
+    payload = json.dumps(
+        {key: value for key, value in observation.items() if key != "observation_sha256"},
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _two_step_bundle(case):
+    steps = [
+        {"action": "tool", "tool": "case_profile", "args": {}, "reason": "先看"},
+        {"action": "final", "output": fresh_output(), "reason": "结论"},
+    ]
+    return run_agent_review(case, lambda state, trace: steps.pop(0))
+
+
+def test_confirm_rejects_rehashed_fake_observation(case, model_server, db):
+    bundle = _two_step_bundle(case)
+    fake = dict(bundle["plan"]["trace"][0]["observation"])
+    fake["case_id"] = "FAKE-CASE"
+    bundle["plan"]["trace"][0]["observation"] = fake
+    bundle["plan"]["trace"][0]["observation_sha256"] = _observation_digest(fake)
+    with pytest.raises(ConfirmError) as error:
+        confirm_bundle(copy.deepcopy(bundle), ReviewStore())
+    assert "replay" in str(error.value)
+
+
+def test_confirm_rejects_derived_summary_or_explanation(case, model_server, db):
+    for field, value in (
+        ("summary", {"step_count": 1}),
+        ("explanation", "step 1: final"),
+    ):
+        bundle = _two_step_bundle(case)
+        if field == "summary":
+            bundle["plan"]["summary"] = value
+        else:
+            bundle["explanation"] = value
+        with pytest.raises(ConfirmError):
+            confirm_bundle(copy.deepcopy(bundle), ReviewStore())
+
+
+def test_confirm_rejects_agent_relabelled_as_base(case, model_server, db):
+    bundle = _two_step_bundle(case)
+    bundle["stage"] = "base"
+    bundle["bundle_version"] = "0.2"
+    with pytest.raises(ConfirmError) as error:
+        confirm_bundle(copy.deepcopy(bundle), ReviewStore())
+    assert "base bundle must not carry" in str(error.value)
+
+
+def test_confirm_rejects_agent_request_hash_or_decision_count(case, model_server, db):
+    bundle = _two_step_bundle(case)
+    bundle["model_run"]["decisions"] = 99
+    with pytest.raises(ConfirmError) as error:
+        confirm_bundle(copy.deepcopy(bundle), ReviewStore())
+    assert "decisions" in str(error.value)
+
+    bundle = _two_step_bundle(case)
+    bundle["model_run"]["request_sha256"] = "0" * 64
+    with pytest.raises(ConfirmError) as error:
+        confirm_bundle(copy.deepcopy(bundle), ReviewStore())
+    assert "request_sha256" in str(error.value)
 
 
 def test_http_agent_confirm_and_pages(case, model_server, db):

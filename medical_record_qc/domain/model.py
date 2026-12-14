@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 import urllib.error
@@ -210,12 +209,15 @@ def validate_model_output(output: Any, draft: dict[str, Any]) -> dict[str, Any]:
 
 
 def model_config() -> dict[str, str]:
-    base_url = os.getenv("LLM_BASE_URL", "").strip()
-    model = os.getenv("LLM_MODEL", "").strip()
-    api_key = os.getenv("LLM_API_KEY", "").strip()
+    from medical_record_qc.domain.ai_settings import effective_config
+
+    config = effective_config()
+    base_url = config["base_url"].strip()
+    model = config["model"].strip()
+    api_key = config["api_key"].strip()
     if not base_url or not model:
         raise ModelConfigError("LLM_BASE_URL and LLM_MODEL are required")
-    timeout_raw = os.getenv("LLM_TIMEOUT", "60").strip()
+    timeout_raw = config["timeout"].strip()
     try:
         timeout = float(timeout_raw)
     except ValueError as exc:
@@ -411,6 +413,17 @@ def _messages(draft: dict[str, Any]) -> list[dict[str, str]]:
             "content": json.dumps(user_payload, ensure_ascii=False, separators=(",", ":")),
         },
     ]
+
+
+def base_request_sha256(draft: dict[str, Any], model: str) -> str:
+    """Reproduce the base model request hash from draft and model name."""
+    payload = {
+        "model": model,
+        "messages": _messages(draft),
+        "temperature": 0,
+        "response_format": {"type": "json_object"},
+    }
+    return sha256_value(payload)
 
 
 def run_model(draft: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:

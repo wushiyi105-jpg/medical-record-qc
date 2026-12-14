@@ -116,6 +116,40 @@ def fresh_output() -> dict[str, Any]:
     return copy.deepcopy(valid_model_output())
 
 
+def valid_model_output_b() -> dict[str, Any]:
+    base = valid_model_output()
+    return {
+        "summary": (
+            "规则核对发现主诊断编码存在更具体证据，首页主诊断与操作证据也需复核；"
+            "本轮仅列四项优先修订候选，住院天数差异留待下一轮确认。"
+        ),
+        "stance": "revise_candidates",
+        "focus_refs": list(base["focus_refs"]),
+        "items": copy.deepcopy(base["items"][:4]),
+    }
+
+
+def fresh_output_b() -> dict[str, Any]:
+    return copy.deepcopy(valid_model_output_b())
+
+
+def valid_recovery_output() -> dict[str, Any]:
+    base = valid_model_output()
+    return {
+        "summary": (
+            "先查指标失败后改查病案概览，依据可核编码事实提出待复核修订候选；"
+            "结论不替代病案编码员判断。"
+        ),
+        "stance": "mixed",
+        "focus_refs": list(base["focus_refs"]),
+        "items": copy.deepcopy(base["items"]),
+    }
+
+
+def fresh_recovery_output() -> dict[str, Any]:
+    return copy.deepcopy(valid_recovery_output())
+
+
 class _Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802
         if not self.path.endswith("/chat/completions"):
@@ -125,6 +159,7 @@ class _Handler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0"))
         body = json.loads(self.rfile.read(length).decode("utf-8"))
         self.server.requests.append(body)  # type: ignore[attr-defined]
+        self.server.auth_headers.append(self.headers.get("Authorization", ""))  # type: ignore[attr-defined]
         if self.server.fail_status:  # type: ignore[attr-defined]
             self.send_response(self.server.fail_status)  # type: ignore[attr-defined]
             self.end_headers()
@@ -132,6 +167,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         queue = self.server.responses  # type: ignore[attr-defined]
         output = queue.pop(0) if queue else self.server.output  # type: ignore[attr-defined]
+        self.server.replies.append(copy.deepcopy(output))  # type: ignore[attr-defined]
         content = json.dumps(output, ensure_ascii=False)
         envelope = {"choices": [{"message": {"content": content}}]}
         payload = json.dumps(envelope, ensure_ascii=False).encode("utf-8")
@@ -146,9 +182,18 @@ class _Handler(BaseHTTPRequestHandler):
 
 
 @pytest.fixture
+def db(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> str:
+    path = tmp_path / "reviews.db"
+    monkeypatch.setenv("MEDICAL_RECORD_QC_DB", str(path))
+    return str(path)
+
+
+@pytest.fixture
 def model_server(monkeypatch: pytest.MonkeyPatch) -> Any:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
     server.requests = []  # type: ignore[attr-defined]
+    server.auth_headers = []  # type: ignore[attr-defined]
+    server.replies = []  # type: ignore[attr-defined]
     server.output = fresh_output()  # type: ignore[attr-defined]
     server.responses = []  # type: ignore[attr-defined]
     server.fail_status = 0  # type: ignore[attr-defined]
