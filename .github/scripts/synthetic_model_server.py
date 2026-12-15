@@ -81,7 +81,21 @@ class Handler(BaseHTTPRequestHandler):
         server.requests.append(request_record)  # type: ignore[attr-defined]
         append_jsonl(server.requests_path, request_record, server.lock)  # type: ignore[attr-defined]
 
-        content = json.dumps(server.output, ensure_ascii=False)  # type: ignore[attr-defined]
+        if not server.decisions:  # type: ignore[attr-defined]
+            error = {"error": "synthetic plan exhausted"}
+            reply_record = {
+                "at": now(),
+                "request_index": request_index,
+                "status": 500,
+                "content_sha256": "",
+                "body": error,
+            }
+            server.replies.append(reply_record)  # type: ignore[attr-defined]
+            append_jsonl(server.replies_path, reply_record, server.lock)  # type: ignore[attr-defined]
+            self._send_json(500, error)
+            return
+        decision = server.decisions.pop(0)  # type: ignore[attr-defined]
+        content = json.dumps(decision, ensure_ascii=False)
         envelope = {
             "id": f"chatcmpl-synthetic-wheel-{request_index}",
             "object": "chat.completion",
@@ -105,6 +119,35 @@ class Handler(BaseHTTPRequestHandler):
         server.replies.append(reply_record)  # type: ignore[attr-defined]
         append_jsonl(server.replies_path, reply_record, server.lock)  # type: ignore[attr-defined]
         self._send_json(200, envelope)
+
+
+def build_plan(output: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return a valid T1 tool-or-final plan ending in the checked-in output."""
+    return [
+        {
+            "action": "tool",
+            "tool": "case_profile",
+            "args": {},
+            "reason": "先读病案概况与候选数",
+        },
+        {
+            "action": "tool",
+            "tool": "diagnosis_detail",
+            "args": {"seq": 1},
+            "reason": "核对主诊断编码与证据",
+        },
+        {
+            "action": "tool",
+            "tool": "home_page_detail",
+            "args": {},
+            "reason": "核对首页诊断与住院天数",
+        },
+        {
+            "action": "final",
+            "output": output,
+            "reason": "依据已核病案与编码证据提出修订候选",
+        },
+    ]
 
 
 def main() -> int:
@@ -131,6 +174,7 @@ def main() -> int:
     server.requests = []  # type: ignore[attr-defined]
     server.replies = []  # type: ignore[attr-defined]
     server.output = output  # type: ignore[attr-defined]
+    server.decisions = build_plan(output)  # type: ignore[attr-defined]
     server.requests_path = requests_path  # type: ignore[attr-defined]
     server.replies_path = replies_path  # type: ignore[attr-defined]
 
@@ -141,6 +185,7 @@ def main() -> int:
         "port": server.server_address[1],
         "output": str(args.output),
         "output_sha256": sha256_bytes(args.output.read_bytes()),
+        "plan_steps": len(server.decisions),  # type: ignore[attr-defined]
         "requests_path": str(requests_path),
         "replies_path": str(replies_path),
     }
