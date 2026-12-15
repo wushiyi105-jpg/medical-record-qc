@@ -55,6 +55,106 @@ jobs:
             --input examples/medical-record-qc-case.json --out /tmp/medical-record-qc-facts.json
           grep -q '"status": "facts_ready"' /tmp/medical-record-qc-facts.json
           MEDICAL_RECORD_QC_DB=/tmp/medical-record-qc-wheel.db /tmp/medical-record-qc-wheel/bin/medical_record_qc doctor
+      - name: Wheel external install and full CLI chain
+        run: |
+          set -euo pipefail
+          RUN=/tmp/mrq-wheel-run
+          rm -rf "$RUN"
+          mkdir -p "$RUN"
+          cp "$GITHUB_WORKSPACE/examples/medical-record-qc-case.json" "$RUN/case.json"
+          cp "$GITHUB_WORKSPACE/examples/synthetic-model-output.json" "$RUN/model-output.json"
+          cp "$GITHUB_WORKSPACE/.github/scripts/synthetic_model_server.py" "$RUN/server.py"
+          cd "$RUN"
+          pwd > cwd.txt
+          python server.py --output model-output.json --record-dir "$RUN" --port 8899 > server.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8899/healthz > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8899/healthz > health.json
+          export LLM_BASE_URL=http://127.0.0.1:8899/v1
+          export LLM_MODEL=synthetic-model
+          export LLM_API_KEY=test-key
+          export LLM_TIMEOUT=20
+          export MEDICAL_RECORD_QC_DB="$RUN/reviews.db"
+          /tmp/medical-record-qc-wheel/bin/medical_record_qc agent --input case.json --out candidate.json | tee agent.log
+          /tmp/medical-record-qc-wheel/bin/medical_record_qc confirm --bundle candidate.json --out record-1.json | tee confirm-1.log
+          /tmp/medical-record-qc-wheel/bin/medical_record_qc confirm --bundle candidate.json --out record-2.json | tee confirm-2.log
+          REVIEW_ID=$(python -c "import json; print(json.load(open('record-1.json'))['review_id'])")
+          /tmp/medical-record-qc-wheel/bin/medical_record_qc show --review-id "$REVIEW_ID" > show.json
+          /tmp/medical-record-qc-wheel/bin/medical_record_qc export --review-id "$REVIEW_ID" --format json --out memo.json | tee export-json.log
+          /tmp/medical-record-qc-wheel/bin/medical_record_qc export --review-id "$REVIEW_ID" --format md --out memo.md | tee export-md.log
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          run = Path("/tmp/mrq-wheel-run")
+          bundle = json.loads((run / "candidate.json").read_text(encoding="utf-8"))
+          record1 = json.loads((run / "record-1.json").read_text(encoding="utf-8"))
+          record2 = json.loads((run / "record-2.json").read_text(encoding="utf-8"))
+          shown = json.loads((run / "show.json").read_text(encoding="utf-8"))
+          assert bundle["status"] == "review_ready", bundle.get("status")
+          assert record1["status"] == "confirmed", record1.get("status")
+          assert record1["review_id"] == record2["review_id"]
+          assert shown["review_id"] == record1["review_id"]
+          assert record1["selected_diff_ids"] == [
+              "SPECIFICITY_GAP",
+              "SEQUENCE_ORDER",
+              "HOME_PAGE_DIAG_MISMATCH",
+              "PROCEDURE_EVIDENCE_GAP",
+              "LOS_RECONCILIATION",
+          ], record1.get("selected_diff_ids")
+          memo = (run / "memo.md").read_text(encoding="utf-8")
+          assert "编码差异修订单" in memo
+          assert "SPECIFICITY_GAP" in memo
+          assert (run / "model-requests.jsonl").stat().st_size > 0
+          assert (run / "model-replies.jsonl").stat().st_size > 0
+          assert (run / "server-info.json").exists()
+          print("wheel full-chain assertions passed")
+          PY
+          {
+            echo "python=${{ matrix.python-version }}"
+            echo "wheel=$(ls /tmp/medical-record-qc-wheel/lib/python*/site-packages/medical_record_qc-*.dist-info/METADATA 2>/dev/null | head -1)"
+            echo "run_dir=$RUN"
+            echo "cwd=$(cat cwd.txt)"
+            echo "LLM_BASE_URL=$LLM_BASE_URL"
+            echo "LLM_MODEL=$LLM_MODEL"
+            echo "LLM_API_KEY=<set-not-recorded>"
+            echo "MEDICAL_RECORD_QC_DB=$MEDICAL_RECORD_QC_DB"
+          } > env.txt
+          /tmp/medical-record-qc-wheel/bin/pip freeze > pip-freeze.txt
+          /tmp/medical-record-qc-wheel/bin/python -c "import medical_record_qc, pathlib; print(medical_record_qc.__version__); print(pathlib.Path(medical_record_qc.__file__).resolve())" > installed-package.txt
+          sha256sum candidate.json record-1.json record-2.json memo.json memo.md show.json model-requests.jsonl model-replies.jsonl server-info.json > SHA256SUMS
+      - name: Upload wheel full-chain evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-full-chain-${{ matrix.python-version }}
+          path: |
+            /tmp/mrq-wheel-run/case.json
+            /tmp/mrq-wheel-run/candidate.json
+            /tmp/mrq-wheel-run/record-1.json
+            /tmp/mrq-wheel-run/record-2.json
+            /tmp/mrq-wheel-run/memo.json
+            /tmp/mrq-wheel-run/memo.md
+            /tmp/mrq-wheel-run/show.json
+            /tmp/mrq-wheel-run/model-requests.jsonl
+            /tmp/mrq-wheel-run/model-replies.jsonl
+            /tmp/mrq-wheel-run/server-info.json
+            /tmp/mrq-wheel-run/server.log
+            /tmp/mrq-wheel-run/agent.log
+            /tmp/mrq-wheel-run/confirm-1.log
+            /tmp/mrq-wheel-run/confirm-2.log
+            /tmp/mrq-wheel-run/export-json.log
+            /tmp/mrq-wheel-run/export-md.log
+            /tmp/mrq-wheel-run/health.json
+            /tmp/mrq-wheel-run/cwd.txt
+            /tmp/mrq-wheel-run/env.txt
+            /tmp/mrq-wheel-run/pip-freeze.txt
+            /tmp/mrq-wheel-run/installed-package.txt
+            /tmp/mrq-wheel-run/SHA256SUMS
+          if-no-files-found: warn
       - name: Web startup smoke
         run: |
           MEDICAL_RECORD_QC_DB=/tmp/medical-record-qc-web.db /tmp/medical-record-qc-wheel/bin/uvicorn medical_record_qc.iface.web:app \

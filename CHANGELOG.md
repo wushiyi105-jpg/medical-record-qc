@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- CI 补 G4 安装子项：wheel 装进独立 venv 后，从非源码工作目录经正式入口跑 `agent/confirm/show/export`，使用 loopback 合成端点与合成病案，并上传请求/回复、产物、哈希、环境与日志。
+- 更新 `docs/BUILD_STATUS.md`：移除旧“远端同 SHA CI 待跑”，写明 wheel 全链与 L3 仍待真实模型/G5 材料。
+- 仅 CI 与文档变更，产品入口和行为不变，版本仍为 `0.4.1`。
+
 ## 0.4.1 - 2026-12-14
 
 - 修复 MRQ-R1：确认阶段重算 draft 并逐工具重放成功/失败轨迹，重算观测 SHA、summary、explanation 与 capabilities；stage/version 与 base/agent 结构绑定，base 拒绝携带 plan/capabilities/explanation，agent 必须带 plan 并核 request SHA、decisions。
